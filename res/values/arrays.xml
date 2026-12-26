@@ -1,0 +1,8 @@
+<resources>
+ <string-array name="xposed_scope">
+  <item>com.vivo.vms</item>
+  <item>com.bbk.cloud</item>
+  <item>com.vivo.e2ee</item>
+  <item>com.vivo.findphone</item>
+ </string-array>
+</resources>

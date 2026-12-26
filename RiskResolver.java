@@ -73,6 +73,29 @@ final class RiskResolver {
     static DexIndex.Ref cloud(DexIndex index) throws IOException {
         return CloudIdentityResolver.discover(index).normalizer;
     }
+    static DexIndex.Ref findStorage(DexIndex index) throws IOException {
+        DexIndex.MethodData getter=unique(index,"find-network storage getter",m -> m.isStatic()
+                &&m.ref.type.equals("()Ljava/lang/String;")
+                &&m.facts().strings.contains("com.vivo.findphone.spkey.EMMCID_UFSID")
+                &&calls(m,"Landroid/text/TextUtils;","isEmpty")
+                &&calls(m,"Ljava/lang/String;","length")&&calls(m,"Ljava/lang/String;","substring")
+                &&m.facts().constants.containsAll(Arrays.asList(32,30,18,20)));
+        Set<DexIndex.Ref> visited=new HashSet<>();Set<String> paths=new HashSet<>();
+        ArrayDeque<DexIndex.Ref> work=new ArrayDeque<>();work.add(getter.ref);
+        while(!work.isEmpty()) {
+            DexIndex.Ref ref=work.removeFirst();if(!visited.add(ref))continue;
+            if(visited.size()>64)throw new IOException("Unbounded find-network storage graph");
+            DexIndex.MethodData method=index.get(ref);if(method==null)continue;
+            for(String path:Arrays.asList("/sys/ufs/ufsid","/sys/block/mmcblk0/device/cid"))
+                if(method.facts().strings.contains(path)&&calls(method,"Ljava/io/File;","<init>"))paths.add(path);
+            for(DexIndex.Ref call:method.facts().calls) {
+                DexIndex.MethodData next=index.get(call);
+                if(next!=null&&next.isStatic()&&call.type.equals("()Ljava/lang/String;"))work.add(call);
+            }
+        }
+        if(paths.size()!=2)throw new IOException("Find-network getter is not linked to both storage sources");
+        return getter.ref;
+    }
     static boolean calls(DexIndex.MethodData method,String owner,String name) throws IOException {
         for(DexIndex.Ref r:method.facts().calls) if(owner.equals(r.owner)&&name.equals(r.name))return true;
         return false;
